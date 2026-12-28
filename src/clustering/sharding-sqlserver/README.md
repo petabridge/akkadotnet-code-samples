@@ -12,7 +12,8 @@ This solution is built with:
 - ASP.NET Core;
 - Google.Protobuf for message and state schema;
 - Akka.NET v1.5 w/ Akka.Cluster;
-- Akka.Persistence.Sql; and
+- Akka.Persistence.Sql;
+- [Akka.Reminders](https://getakka.net/articles/reminders/index.html) for durable, SQL Server-backed reminders; and
 - [Akka.Hosting](https://github.com/akkadotnet/Akka.Hosting) - which minimizes the amount of configuration for Akka.NET to practically zero.
 
 
@@ -65,6 +66,73 @@ Here are the key details for understanding what this sample does and how it work
 2. **`ShardRegionProxy` is how `SqlSharding.WebApp` communicates with `ProductTotalsActor`s hosted on the `SqlSharding.Sql.Host` instances** - again, the Akka.Cluster.Sharding infrastructure does most of the heavy work here; but this time from the perspective of the WebApp - all of the messages sent to the `/product/{productId}` route are ultimately routed to a `ShardRegionProxy` `IActorRef`. This actor knows how to communicate with the `ShardRegion` on the `SqlSharding.Sql.Host` role to dynamically instantiate a new `ProductTotalsActor` instance, if necessary, and route messages to it.
 3. **Akka.Persistence is what we use to manage entity state, and we use event-sourcing to provide long-term extensibility** - the separation between commands, events, and queries is an important feature of how this application is designed. Cleanly segmenting the "message grammar" helps keep things organized ultimately simplifies the stateful piece of our programming model: the state of any given entity must be derived from the sum of its events. We use Akka.Persistence.SqlServer to store / recover this data and we use Google.Protobuf to serialize events, state, commands, and queries in a highly versionable way.
 
+### Durable Reminders with Akka.Reminders
+
+When a purchase sells a product out, the `ProductTotalsActor` schedules a **backorder check** with [Akka.Reminders](https://getakka.net/articles/reminders/index.html). When the check comes due, the product looks at its current inventory. If it is still sold out, it persists another `NoSupply` warning that escalates the backorder, and that warning shows up on the WebApp's warnings page. If a supply delivery restocks the product first, the product cancels the check.
+
+You can't do this with an ordinary `Context.System.Scheduler` timer: the check is due a minute later in this sample (it would be hours or days in a real system), and over that time the entity can be passivated, moved to another node during a rebalance, or the whole cluster can be restarted. Akka.Reminders stores each reminder in SQL Server and runs its scheduler as a cluster singleton, so the check is still delivered after any of those.
+
+**Setup.** `SqlSharding.Sql.Host` adds the reminder scheduler with Akka.Hosting, using the same SQL Server database as Akka.Persistence:
+
+```csharp
+.WithReminders(ProductActorProps.SingletonActorRole, reminders => reminders
+    .WithSqlServerStorage(
+        connectionString: connectionString,
+        autoInitialize: true)) // creates the [reminders].[scheduled_reminders] table if it's missing
+```
+
+The scheduler singleton runs on the `host` role. With `autoInitialize: true`, it creates its schema and table on first start, so you don't have to run a migration script for the sample. Reminders are delivered through the `products` shard region (`ProductTotalsActor.ShardRegionName`), so Cluster.Sharding starts the target entity if it isn't already running.
+
+**Scheduling.** Each entity creates an `IReminderClient` for itself and schedules a one-off reminder whose payload, `CheckBackorder`, is serialized with the sample's Protobuf serializer and stored until it is due:
+
+```csharp
+Reminders.ScheduleSingleReminderAsync(
+        BackorderCheckKey,                          // new ReminderKey("backorder-check")
+        DateTimeOffset.UtcNow + _backorderCheckDelay,
+        new CheckBackorder(_entityId))
+    .PipeTo(Self);
+```
+
+**Handling and acknowledging.** The reminder arrives as a `ReminderEnvelope<CheckBackorder>`. Delivery is at-least-once, so the handler has to be idempotent. It uses the occurrence's `DueTimeUtc` as the escalation warning's timestamp, which lets it recognize an occurrence it has already handled. It acknowledges the reminder only after the escalation has been persisted. If the node crashes before that point, the scheduler redelivers the reminder after its ack timeout.
+
+```csharp
+Command<ReminderEnvelope<CheckBackorder>>(envelope =>
+{
+    var dueTime = envelope.DueTimeUtc.UtcDateTime;
+    var alreadyEscalated = State.Warnings.Any(w => w.Timestamp == dueTime);
+    var restocked = State.Totals.RemainingInventory > 0;
+
+    if (alreadyEscalated || restocked)
+    {
+        AckBackorderCheck(envelope);
+        return;
+    }
+
+    var escalation = new ProductInventoryWarningEvent(State.ProductId, ProductWarningReason.NoSupply,
+        dueTime, "... is still on backorder. Escalating to purchasing.");
+
+    Persist(escalation, productEvent =>
+    {
+        State = State.ProcessEvent(productEvent);
+        AckBackorderCheck(envelope); // Reminders.AckAsync(envelope).PipeTo(Self)
+    });
+});
+```
+
+The handler does **not** skip the check when `envelope.Deadline` has expired. A late escalation for a product that is still sold out is still correct and still needed. Skipping work on an expired delivery deadline only makes sense when the work is perishable, such as a notification that's useless an hour later. Work that must happen, like this escalation or expiring a reservation, should always run.
+
+**Cancelling.** When a `SupplyProduct` command restocks a sold-out product, the entity cancels the pending check:
+
+```csharp
+Reminders.CancelReminderAsync(BackorderCheckKey).PipeTo(Self);
+```
+
+Cancellation and delivery can race, so the handler also checks the current inventory and simply acks if the product has already been restocked.
+
+`SqlSharding.Tests/ProductBackorderReminderTests.cs` covers both paths without a cluster or SQL Server. It uses `WithLocalReminders()`, in-memory reminder storage, and a `TestShardRegionResolver` that delivers reminders straight to the entity.
+
+See the [Akka.Reminders documentation](https://getakka.net/articles/reminders/index.html) for recurring reminders, delivery windows, retry settings and the other storage providers.
+
 ## Running Sample
 
 ### Launch Dependencies
@@ -98,3 +166,5 @@ Load up Rider or Visual Studio and
 2. Launch `SqlSharding.WebApp`.
 
 Provided that you don't see any SQL Server connection errors originating from `SqlSharding.Sql.Host` - you should have no trouble using the WebApp's UI to add products, submit orders, change inventory levels, and more.
+
+If you seeded the database, some of the generated purchases sell products out. About a minute later, `SqlSharding.Sql.Host` logs an escalation warning for each product that is still on backorder, and the warnings page shows them. Buy a product until it sells out and then restock it within a minute to see the backorder check get cancelled instead.

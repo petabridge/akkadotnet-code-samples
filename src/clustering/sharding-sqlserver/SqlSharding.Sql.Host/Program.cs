@@ -4,6 +4,8 @@ using Akka.Cluster.Hosting;
 using Akka.Cluster.Sharding;
 using Akka.Hosting;
 using Akka.Persistence.Hosting;
+using Akka.Reminders;
+using Akka.Reminders.SqlServer.Hosting;
 using Akka.Remote.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
@@ -109,7 +111,7 @@ var builder = new HostBuilder()
                     })
                 .WithJournalAndSnapshot(shardingJournalOptions, shardingSnapshotOptions)
                 .WithShardRegion<ProductMarker>(
-                    typeName: "products",
+                    typeName: ProductTotalsActor.ShardRegionName,
                     entityPropsFactory: ProductTotalsActor.GetProps, 
                     messageExtractor: new ProductMessageRouter(),
                     shardOptions: new ShardOptions
@@ -123,6 +125,13 @@ var builder = new HostBuilder()
                         FailOnInvalidEntityStateTransition = true
                     })
                 .WithClusterShardingJournalMigrationAdapter(shardingJournalOptions.PluginId)
+                // Durable reminders for the product entities. The scheduler runs as a cluster singleton on
+                // the "host" nodes, stores reminders in SQL Server, and delivers them to entities through
+                // the "products" shard region.
+                .WithReminders(ProductActorProps.SingletonActorRole, reminders => reminders
+                    .WithSqlServerStorage(
+                        connectionString: connectionString,
+                        autoInitialize: true)) // creates the [reminders].[scheduled_reminders] table if it's missing
                 .WithSingleton<ProductIndexActor>(
                     singletonName: "product-proxy",
                     propsFactory: (_, _, resolver) => resolver.Props<ProductIndexActor>(),
