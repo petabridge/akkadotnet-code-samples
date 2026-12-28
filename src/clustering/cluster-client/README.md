@@ -46,6 +46,35 @@ We have only two actor types in the frontend app:
   * publishes a `SendReport` request message to the backend app **"report" pub-sub topic** via `ClusterClient`, and
   * receives the `Report` message sent by the metric actor and logs it.
 
+## Serialization
+
+Every message in `ClusterClientSample.Shared/Messages.cs` crosses the network: from the FrontEnd to the Gateway through `ClusterClient`, from the Gateway to the worker actors deployed on the Nodes, and back again. Each of those messages is bound to a small custom serializer, [`SampleMessageSerializer`](ClusterClientSample.Shared/Serialization/SampleMessageSerializer.cs), which writes it as JSON with System.Text.Json and tags it with a short string manifest such as `"work"` or `"report"`.
+
+All three apps register it the same way, through Akka.Hosting:
+
+```csharp
+builder.WithCustomSerializer(
+    serializerIdentifier: "cluster-client-sample",
+    boundTypes: [typeof(BatchedWork), typeof(Work), typeof(WorkComplete),
+                 typeof(Result), typeof(SendReport), typeof(Report)],
+    serializerFactory: system => new SampleMessageSerializer(system));
+```
+
+(The sample wraps that call in a `WithSampleMessageSerializer()` extension method so every app registers exactly the same bindings.)
+
+### Why not Hyperion?
+
+Earlier versions of this sample used Hyperion, which serializes whatever object it is given by writing out its .NET type information and fields. That is convenient until you deploy. During a rolling deployment, nodes running the old build and nodes running the new build are in the same cluster at the same time, and they have to read each other's messages. With Hyperion the wire format is your CLR types, so renaming a class, moving it to another namespace or changing a field can break communication between those nodes.
+
+An explicit serializer makes the wire format something you own and can evolve on purpose. The rule is [extend-only design](https://aaronstannard.com/extend-only-design/):
+
+- **Add** new fields, and give them a sensible default for messages sent by older nodes that don't know about them yet.
+- **Never** rename, remove or change the type of an existing field, and never change or reuse a manifest.
+
+Old nodes ignore fields they don't recognize, and new nodes fill in defaults for fields an old node didn't send, so both builds keep working side by side. `SampleMessageSerializerTests` checks this: an older node reading a `Work` message that a newer build extended with an extra field.
+
+For higher-throughput systems, the same approach works with schema-based formats like Protocol Buffers or MessagePack. See the [Akka.NET serialization docs](https://getakka.net/articles/networking/serialization.html) for details.
+
 ## Running Sample
 
 Load up Rider or Visual Studio and

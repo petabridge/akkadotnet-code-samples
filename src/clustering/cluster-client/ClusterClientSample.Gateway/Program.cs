@@ -3,6 +3,7 @@ using Akka.Cluster.Hosting;
 using Akka.Cluster.Tools.Client;
 using Akka.Hosting;
 using Akka.Remote.Hosting;
+using ClusterClientSample.Shared.Serialization;
 using ClusterClientSample.Gateway.Actors;
 using Microsoft.Extensions.Hosting;
 
@@ -27,6 +28,8 @@ var host = new HostBuilder()
                     options.Port = int.Parse(port);
                     options.HostName = hostName;
                 })
+                // Every node must use the same serializer for the messages they exchange
+                .WithSampleMessageSerializer()
                 .WithClustering(options: new ClusterOptions
                 {
                     // Note that we do not assign the role/tag "worker" to this node, no worker actors will be

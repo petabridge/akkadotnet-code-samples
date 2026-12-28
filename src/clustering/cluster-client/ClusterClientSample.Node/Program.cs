@@ -1,6 +1,7 @@
 ﻿using Akka.Cluster.Hosting;
 using Akka.Hosting;
 using Akka.Remote.Hosting;
+using ClusterClientSample.Shared.Serialization;
 using Microsoft.Extensions.Hosting;
 
 const string systemName = "cluster-system";
@@ -23,6 +24,8 @@ var host = new HostBuilder()
                     options.Port = port;
                     options.HostName = hostName;
                 })
+                // Every node must use the same serializer for the messages they exchange
+                .WithSampleMessageSerializer()
                 .WithClustering(options: new ClusterOptions
                 {
                     // Giving this cluster node the role/tag "worker" signals that the gateway node can
