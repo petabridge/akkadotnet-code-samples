@@ -19,6 +19,7 @@ using InventoryChangeReason = SqlSharding.Shared.Events.InventoryChangeReason;
 using ProductCreated = SqlSharding.Shared.Events.ProductCreated;
 using ProductSold = SqlSharding.Shared.Events.ProductSold;
 using ProductWarningReason = SqlSharding.Shared.Events.ProductWarningReason;
+using CheckBackorder = SqlSharding.Shared.Reminders.CheckBackorder;
 using SupplyProduct = SqlSharding.Shared.Commands.SupplyProduct;
 
 namespace SqlSharding.Shared.Serialization;
@@ -50,6 +51,8 @@ public sealed class MessageSerializer : SerializerWithStringManifest
     public const string FetchWarningEventsManifest = "fwe";
     public const string FetchWarningEventsResponseManifest = "fwer";
 
+    public const string CheckBackorderManifest = "cbo";
+
     /// <summary>
     /// Unique value greater than 100 as [0-100] is reserved for Akka.NET System serializers. 
     /// </summary>
@@ -77,6 +80,7 @@ public sealed class MessageSerializer : SerializerWithStringManifest
             SupplyProduct sp => ToProto(sp).ToByteArray(),
             ProductInventoryChanged ic => ToProto(ic).ToByteArray(),
             ProductInventoryWarningEvent iw => ToProto(iw).ToByteArray(),
+            CheckBackorder cb => ToProto(cb).ToByteArray(),
             _ => throw new ArgumentOutOfRangeException(nameof(obj), $"Unsupported message type [{obj.GetType()}]")
         };
     }
@@ -103,6 +107,7 @@ public sealed class MessageSerializer : SerializerWithStringManifest
             SupplyProductManifest => FromProto(Proto.SupplyProduct.Parser.ParseFrom(bytes)),
             InventoryChangedManifest => FromProto(Proto.InventoryChanged.Parser.ParseFrom(bytes)),
             InventoryWarningManifest => FromProto(Proto.InventoryWarning.Parser.ParseFrom(bytes)),
+            CheckBackorderManifest => FromProto(Proto.CheckBackorder.Parser.ParseFrom(bytes)),
             _ => throw new ArgumentOutOfRangeException(nameof(manifest), $"Unsupported message manifest [{manifest}]")
         };
     }
@@ -129,6 +134,7 @@ public sealed class MessageSerializer : SerializerWithStringManifest
             SupplyProduct => SupplyProductManifest,
             ProductInventoryChanged => InventoryChangedManifest,
             ProductInventoryWarningEvent => InventoryWarningManifest,
+            CheckBackorder => CheckBackorderManifest,
             _ => throw new ArgumentOutOfRangeException(nameof(o), $"Unsupported message type [{o.GetType()}]")
         };
     }
@@ -192,6 +198,16 @@ public sealed class MessageSerializer : SerializerWithStringManifest
     private static Queries.FetchProduct FromProto(Proto.FetchProduct proto)
     {
         return new Queries.FetchProduct(proto.ProductId);
+    }
+
+    private static Proto.CheckBackorder ToProto(CheckBackorder check)
+    {
+        return new Proto.CheckBackorder { ProductId = check.ProductId };
+    }
+
+    private static CheckBackorder FromProto(Proto.CheckBackorder proto)
+    {
+        return new CheckBackorder(proto.ProductId);
     }
 
     private static FetchAllProductsResponse FromProto(Proto.FetchAllProductsResponse protoPurchase)

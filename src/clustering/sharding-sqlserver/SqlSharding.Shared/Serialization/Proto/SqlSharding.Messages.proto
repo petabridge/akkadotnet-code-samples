@@ -112,6 +112,11 @@ message FetchProduct{
     string ProductId = 1;
 }
 
+/* Reminders */
+message CheckBackorder{
+    string ProductId = 1;
+}
+
 message FetchWarningEventsResponse {
     repeated WarningEventData Warnings = 1;
 }

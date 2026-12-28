@@ -27,6 +27,8 @@
     <PackageVersion Include="Akka.Serialization.Hyperion" Version="$(AkkaVersion)" />
     <PackageVersion Include="Akka.Streams.Amqp.RabbitMq" Version="1.5.74" />
     <PackageVersion Include="Akka.Hosting.TestKit" Version="$(AkkaHostingVersion)" />
+    <PackageVersion Include="Akka.Reminders" Version="$(AkkaVersion)" />
+    <PackageVersion Include="Akka.Reminders.SqlServer" Version="$(AkkaVersion)" />
   </ItemGroup>
 
   <!-- Petabridge tooling -->
