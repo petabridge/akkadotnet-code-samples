@@ -12,12 +12,13 @@ These samples aren't designed to teach how to model complex domains using actors
 
 ## Current Samples:
 
-1. [Akka.NET Cluster.Sharding with Akka.Persistence.SqlServer and Razor Pages](https://github.com/petabridge/akkadotnet-code-samples/tree/master/src/clustering/sharding-sqlserver)
+1. [Akka.NET Cluster.Sharding with Akka.Persistence.Sql (SQL Server) and Razor Pages](https://github.com/petabridge/akkadotnet-code-samples/tree/master/src/clustering/sharding-sqlserver)
 2. [Akka.Streams.Amqp.RabbitMQ with Akka.Cluster.Sharding - Reliable Delivery + Backpressure Support](https://github.com/petabridge/akkadotnet-code-samples/tree/master/src/reliability/rabbitmq-backpressure)
 3. [Event-Sourcing and CQRS with Akka.Persistence and Akka.Persistence.Query](https://github.com/petabridge/akkadotnet-code-samples/tree/master/src/cqrs/cqrs-sqlserver)
 4. [Autofac And Akka.Hosting Integration](https://github.com/petabridge/akkadotnet-code-samples/tree/master/src/dependency-injection/AutofacIntegration)
 5. [Akka.NET Cluster Client](https://github.com/petabridge/akkadotnet-code-samples/tree/master/src/clustering/cluster-client)
 6. [Akka.NET Cluster Setup Using Microsoft .NET Aspire](https://github.com/petabridge/akkadotnet-code-samples/tree/master/src/clustering/cluster-bootstrap/Aspire)
+7. [Long-Running Tasks in Akka.NET Actors](https://github.com/petabridge/akkadotnet-code-samples/tree/master/src/async/long-running-tasks) - run long background work from an actor without blocking its mailbox, with progress queries and cancellation
 
 ## Contributing
 

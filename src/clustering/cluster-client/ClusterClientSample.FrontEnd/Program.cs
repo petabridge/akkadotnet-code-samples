@@ -1,6 +1,7 @@
 ﻿using Akka.Cluster.Hosting;
 using Akka.Hosting;
 using Akka.Remote.Hosting;
+using ClusterClientSample.Shared.Serialization;
 using ClusterClientSample.FrontEnd.Actors;
 using Microsoft.Extensions.Hosting;
 
@@ -23,6 +24,8 @@ var host = new HostBuilder()
                     options.Port = port;
                     options.HostName = hostName;
                 })
+                // Every node must use the same serializer for the messages they exchange
+                .WithSampleMessageSerializer()
                 
                 // Setup `ClusterClient` actor to connect to another actor system
                 .WithClusterClient<GatewayClusterClientActor>([ $"{gatewaySystemAddress}/system/receptionist" ])
