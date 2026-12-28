@@ -8,7 +8,7 @@
     <!-- Akka.Management ships on its own release cadence, so it gets its own version property -->
     <AkkaManagementVersion>1.5.76</AkkaManagementVersion>
     <PbmVersion>1.5.2</PbmVersion>
-    <AspireVersion>13.6.5</AspireVersion>
+    <AspireVersion>17.0.2</AspireVersion>
     <MicrosoftExtensionsVersion>10.0.16</MicrosoftExtensionsVersion>
     <EfCoreVersion>10.0.16</EfCoreVersion>
   </PropertyGroup>
