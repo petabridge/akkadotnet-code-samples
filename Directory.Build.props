@@ -8,8 +8,6 @@
   </PropertyGroup>
   <PropertyGroup>
     <NetRuntime>net10.0</NetRuntime>
-    <XunitVersion>2.9.3</XunitVersion>
-    <TestSdkVersion>18.4.0</TestSdkVersion>
   </PropertyGroup>
   <!-- SourceLink support for all Akka.NET projects (version managed centrally in Directory.Packages.props) -->
   <ItemGroup>
