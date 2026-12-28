@@ -68,7 +68,7 @@
 
   <!-- SourceLink / tooling (10.0.402+ clears GHSA-23fw-v26w-5fgq; stays on the 10.0.x line to match net10.0) -->
   <ItemGroup>
-    <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="10.0.405" />
+    <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="11.0.101" />
   </ItemGroup>
 
   <!-- Transitive security pins (CentralPackageTransitivePinningEnabled applies these to transitive references) -->
