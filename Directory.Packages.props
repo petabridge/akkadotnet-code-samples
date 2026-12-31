@@ -3,7 +3,7 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <!-- Lets the PackageVersion entries below also pin transitive dependencies (used for security fixes) -->
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
-    <AkkaVersion>1.5.76</AkkaVersion>
+    <AkkaVersion>1.5.77</AkkaVersion>
     <AkkaHostingVersion>1.5.76</AkkaHostingVersion>
     <!-- Akka.Management ships on its own release cadence, so it gets its own version property -->
     <AkkaManagementVersion>1.5.76</AkkaManagementVersion>
